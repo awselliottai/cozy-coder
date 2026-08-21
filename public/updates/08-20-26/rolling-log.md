@@ -1,0 +1,17 @@
+- `21:22` — **Render chat messages as GitHub Flavored Markdown**
+  - **Prompt:** Use `remark-gfm` so Markdown/GFM renders properly in the chat interface.
+  - **Summary:** Added `react-markdown` as the renderer, enabled the existing `remark-gfm` plugin, and styled headings, links, lists, blockquotes, inline and fenced code, tables, rules, and task-list checkboxes for the chat theme.
+  - **Why:** Message text was previously inserted as plain text, so Markdown structure and GFM extensions were not rendered.
+  - **Files:** `app/chat-interface/page.tsx`, `package.json`, `pnpm-lock.yaml`
+  - **DB/Data:** None.
+  - **Verification:** `pnpm run typecheck`, `pnpm exec eslint app/chat-interface/page.tsx`, and `git diff --check` passed.
+  - **Follow-ups:** None.
+
+- `21:26` — **Generalize AGENTS.md guidelines**
+  - **Prompt:** Remove repo-specific references from AGENTS.md copied from another project while preserving general agent rules.
+  - **Summary:** Removed previous repo-specific references (such as specific route paths `app/api/chat/response.ts`, `app/api/chat/advisor`, `app/api/models`, and data stores `Visual database`, `third/features data`) and generalized the architectural boundary and file decomposition guidelines.
+  - **Why:** Keep operating rules universal and applicable to the current codebase without lingering baggage or confusing outdated references.
+  - **Files:** `AGENTS.md`
+  - **DB/Data:** None.
+  - **Verification:** `pnpm run typecheck` passed.
+  - **Follow-ups:** None.
