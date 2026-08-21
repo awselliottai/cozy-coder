@@ -31,6 +31,7 @@ export default function Home() {
         <nav aria-label="Primary navigation">
           <a href="#about">about</a>
           <a href="#now">right now</a>
+          <a href="/chat-interface">chat</a>
           <a className="nav-twitch" href="https://www.twitch.tv/cozy__coder" target="_blank" rel="noreferrer">twitch</a>
         </nav>
       </header>

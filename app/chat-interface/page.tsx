@@ -21,7 +21,12 @@ export default function Chat() {
                     </div>
                     <h1 className="text-sm font-semibold tracking-tight text-zinc-100">Chat</h1>
                 </div>
-                <span className="text-xs text-zinc-500 font-mono">AI Assistant</span>
+                <a href="/" className="flex items-center gap-1.5 text-xs text-zinc-400 hover:text-zinc-200 font-mono transition-colors">
+                    <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M10 19l-7-7m0 0l7-7m-7 7h18" />
+                    </svg>
+                    home
+                </a>
             </header>
 
             {/* Messages area */}
