@@ -29,6 +29,7 @@ function ZoomableImageModal({
     const [isDragging, setIsDragging] = useState(false);
     const scrollContainerRef = useRef<HTMLDivElement>(null);
     const dragStartRef = useRef<{ x: number; y: number; scrollLeft: number; scrollTop: number } | null>(null);
+    const hasDraggedRef = useRef(false);
 
     // Handle ESC key to close and body scroll lock
     useEffect(() => {
@@ -67,6 +68,7 @@ function ZoomableImageModal({
             scrollLeft: scrollContainerRef.current.scrollLeft,
             scrollTop: scrollContainerRef.current.scrollTop,
         };
+        hasDraggedRef.current = false;
         setIsDragging(true);
         e.currentTarget.setPointerCapture(e.pointerId);
     };
@@ -75,6 +77,9 @@ function ZoomableImageModal({
         if (!isDragging || !dragStartRef.current || !scrollContainerRef.current) return;
         const dx = e.clientX - dragStartRef.current.x;
         const dy = e.clientY - dragStartRef.current.y;
+        if (Math.abs(dx) > 4 || Math.abs(dy) > 4) {
+            hasDraggedRef.current = true;
+        }
         scrollContainerRef.current.scrollLeft = dragStartRef.current.scrollLeft - dx;
         scrollContainerRef.current.scrollTop = dragStartRef.current.scrollTop - dy;
     };
@@ -88,6 +93,9 @@ function ZoomableImageModal({
             } catch {
                 // Ignore if capture was already released
             }
+            setTimeout(() => {
+                hasDraggedRef.current = false;
+            }, 50);
         }
     };
 
@@ -95,7 +103,7 @@ function ZoomableImageModal({
         <div
             className={`fixed inset-0 z-50 flex flex-col bg-zinc-950/90 backdrop-blur-md transition-opacity duration-200 ${className}`}
             onClick={() => {
-                console.log('[ZoomableImagePreview] Closed via backdrop click');
+                console.log('[ZoomableImagePreview] Closed via outer backdrop click');
                 onClose?.();
             }}
         >
@@ -154,18 +162,19 @@ function ZoomableImageModal({
                 </div>
             </header>
 
-            {/* Preview Viewport */}
+            {/* Preview Viewport: Clicking anywhere outside the image closes the preview */}
             <div
                 ref={scrollContainerRef}
                 className={`flex-1 overflow-auto flex items-center justify-center p-4 ${
-                    isZoomed ? (isDragging ? 'cursor-grabbing' : 'cursor-grab') : 'cursor-zoom-in'
+                    isZoomed ? (isDragging ? 'cursor-grabbing' : 'cursor-grab') : 'cursor-default'
                 }`}
                 onPointerDown={handlePointerDown}
                 onPointerMove={handlePointerMove}
                 onPointerUp={handlePointerUp}
-                onClick={e => {
-                    if (!isDragging) {
-                        toggleZoom(e);
+                onClick={() => {
+                    if (!hasDraggedRef.current) {
+                        console.log('[ZoomableImagePreview] Closed via outside image viewport click');
+                        onClose?.();
                     }
                 }}
             >
@@ -176,8 +185,8 @@ function ZoomableImageModal({
                     draggable={false}
                     className={`select-none rounded-lg border border-zinc-800 shadow-2xl transition-transform duration-200 ${
                         isZoomed
-                            ? 'max-w-none max-h-none'
-                            : 'max-w-[88vw] max-h-[82vh] object-contain'
+                            ? 'max-w-none max-h-none cursor-zoom-out'
+                            : 'max-w-[88vw] max-h-[82vh] object-contain cursor-zoom-in'
                     }`}
                     style={
                         isZoomed
@@ -188,6 +197,12 @@ function ZoomableImageModal({
                               }
                             : undefined
                     }
+                    onClick={e => {
+                        e.stopPropagation();
+                        if (!hasDraggedRef.current) {
+                            toggleZoom(e);
+                        }
+                    }}
                 />
             </div>
         </div>

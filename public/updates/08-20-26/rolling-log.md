@@ -68,3 +68,12 @@
   - **DB/Data:** None.
   - **Verification:** `pnpm run typecheck`, `pnpm exec eslint app/components/ZoomableImagePreview.tsx app/components/ImageKitUploaderCard.tsx app/chat-interface/page.tsx`, and `git diff --check` passed.
   - **Follow-ups:** None.
+
+- `22:38` — **Add outside-image click-to-dismiss in ZoomableImagePreview**
+  - **Prompt:** Make it so that when any section outside of the displayed image in the preview is clicked/tapped, it closes the ZoomableImagePreview display, not relying only on the top-right 'Close' button.
+  - **Summary:** Updated `ZoomableImagePreview.tsx` to handle clicks on the viewport area outside the image to trigger `onClose()`, while isolating click events on the image itself to toggle zoom without closing the preview. Added drag-movement threshold checks to preserve pan actions.
+  - **Why:** Allow quick and intuitive dismissal of the image preview modal by clicking/tapping anywhere on the backdrop or surrounding area outside the image.
+  - **Files:** `app/components/ZoomableImagePreview.tsx`
+  - **DB/Data:** None.
+  - **Verification:** `pnpm run typecheck`, `pnpm exec eslint app/components/ZoomableImagePreview.tsx`, and `git diff --check` passed.
+  - **Follow-ups:** None.
