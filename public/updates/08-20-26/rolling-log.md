@@ -43,4 +43,14 @@
   - **Verification:** `pnpm run typecheck` passed.
   - **Follow-ups:** None.
 
+- `21:58` — **Generalize RAG, resources, and embeddings modules**
+  - **Prompt:** Fix files `lib/ai/rag.ts`, `lib/db/schema/embeddings.ts`, and `lib/actions/resources.ts` to work based on repo contents and stripped down to be functional and generalized.
+  - **Summary:** Aligned table imports and naming in `lib/ai/rag.ts`, added zod validation schemas/types to `lib/db/schema/embeddings.ts`, and cleaned legacy domain logs/traces from `lib/actions/resources.ts`.
+  - **Why:** Ensure robust RAG vector search, resource management, and embeddings schema matching the current repository structure.
+  - **Files:** `lib/ai/rag.ts`, `lib/db/schema/embeddings.ts`, `lib/actions/resources.ts`
+  - **DB/Data:** Embeddings & resources schemas and RAG search helpers.
+  - **Verification:** `pnpm run typecheck` passed.
+  - **Follow-ups:** None.
+
+
 
