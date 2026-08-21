@@ -15,3 +15,13 @@
   - **DB/Data:** None.
   - **Verification:** `pnpm run typecheck` passed.
   - **Follow-ups:** None.
+
+- `21:40` — **Install drizzle-kit and configure environment setup**
+  - **Prompt:** Install drizzle-kit properly.
+  - **Summary:** Added `drizzle-kit` as a devDependency, installed supporting environment libraries (`@t3-oss/env-nextjs`, `dotenv`) for `lib/env.mjs`, and populated `drizzle.config.ts` using `defineConfig`.
+  - **Why:** Enable Drizzle ORM schema migrations and tooling CLI commands.
+  - **Files:** `package.json`, `pnpm-lock.yaml`, `drizzle.config.ts`
+  - **DB/Data:** Drizzle configuration setup.
+  - **Verification:** `pnpm exec drizzle-kit --help` and `pnpm run typecheck` passed.
+  - **Follow-ups:** Set `DATABASE_URL` in `.env.local` when running migrations or introspections.
+
