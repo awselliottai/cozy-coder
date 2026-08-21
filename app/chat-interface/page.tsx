@@ -299,6 +299,10 @@ export default function Chat() {
                     <h1 className="text-sm font-semibold tracking-tight text-zinc-100">Chat</h1>
                 </div>
                 <div className="flex items-center gap-3">
+                    <div className="hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-950/40 border border-emerald-500/20 text-[10px] font-mono text-emerald-400 select-none" title="OpenRouter models have real-time web search tool enabled">
+                        <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
+                        <span>Web Search</span>
+                    </div>
                     <ModelSelector
                         value={model}
                         onChange={setModel}
@@ -324,7 +328,7 @@ export default function Chat() {
                                 </svg>
                             </div>
                             <p className="text-zinc-400 text-sm">Start a conversation</p>
-                            <p className="text-zinc-600 text-xs mt-1.5 font-mono">Type a message or host/drop an image via ImageKit</p>
+                            <p className="text-zinc-600 text-xs mt-1.5 font-mono">Ask questions, search the web (e.g. &quot;Search the web for...&quot;), or host/drop an image</p>
                         </div>
                     )}
 
@@ -425,6 +429,87 @@ export default function Chat() {
                                                     </ReactMarkdown>
                                                 </div>
                                             );
+
+                                        case 'reasoning':
+                                            return (
+                                                <details
+                                                    key={`${message.id}-${i}`}
+                                                    className="my-2 rounded-xl bg-zinc-900/90 border border-zinc-800 p-2.5 text-xs text-zinc-400 font-mono group"
+                                                >
+                                                    <summary className="cursor-pointer select-none text-[11px] text-zinc-400 hover:text-zinc-200 flex items-center gap-2">
+                                                        <span className="w-1.5 h-1.5 rounded-full bg-amber-400/80 group-open:bg-amber-300"></span>
+                                                        <span>Thinking trace {part.state === 'streaming' ? '(in progress...)' : ''}</span>
+                                                    </summary>
+                                                    <div className="mt-2 text-zinc-400 whitespace-pre-wrap leading-relaxed border-t border-zinc-800/80 pt-2 text-[11px]">
+                                                        {part.text}
+                                                    </div>
+                                                </details>
+                                            );
+
+                                        case 'source-url':
+                                            return (
+                                                <div key={`${message.id}-${i}`} className="my-1 inline-block mr-2">
+                                                    <a
+                                                        href={part.url}
+                                                        target="_blank"
+                                                        rel="noreferrer"
+                                                        className="inline-flex items-center gap-1.5 text-xs font-mono px-2.5 py-1 rounded-lg bg-zinc-900 border border-emerald-500/30 text-emerald-300 hover:bg-emerald-500/10 hover:border-emerald-500/50 transition-colors"
+                                                        title={part.url}
+                                                    >
+                                                        <svg className="w-3 h-3 text-emerald-400 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                                                            <path strokeLinecap="round" strokeLinejoin="round" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1" />
+                                                        </svg>
+                                                        <span className="truncate max-w-[220px]">{part.title || part.url}</span>
+                                                    </a>
+                                                </div>
+                                            );
+
+                                        case 'source-document':
+                                            return (
+                                                <div key={`${message.id}-${i}`} className="my-1 inline-block mr-2">
+                                                    <span className="inline-flex items-center gap-1.5 text-xs font-mono px-2.5 py-1 rounded-lg bg-zinc-900 border border-zinc-700 text-zinc-300">
+                                                        <svg className="w-3 h-3 text-zinc-400 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                                                            <path strokeLinecap="round" strokeLinejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                                                        </svg>
+                                                        <span className="truncate max-w-[200px]">{part.title || part.filename || 'Document'}</span>
+                                                    </span>
+                                                </div>
+                                            );
+
+                                        case 'dynamic-tool':
+                                            return (
+                                                <div
+                                                    key={`${message.id}-${i}`}
+                                                    className="my-2 px-3 py-1.5 rounded-lg bg-zinc-900/90 border border-zinc-700/60 text-xs font-mono flex items-center gap-2 text-zinc-300"
+                                                >
+                                                    <svg className="w-3.5 h-3.5 text-emerald-400 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                                                        <path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                                                    </svg>
+                                                    <span>
+                                                        {part.toolName === 'web_search' ? 'Web search' : part.toolName}
+                                                        {part.state === 'input-streaming' || part.state === 'input-available' ? ' (searching...)' : ' completed'}
+                                                    </span>
+                                                </div>
+                                            );
+
+                                        default:
+                                            if (typeof part.type === 'string' && part.type.startsWith('tool-')) {
+                                                const toolName = part.type.replace(/^tool-/, '');
+                                                return (
+                                                    <div
+                                                        key={`${message.id}-${i}`}
+                                                        className="my-2 px-3 py-1.5 rounded-lg bg-zinc-900/90 border border-zinc-700/60 text-xs font-mono flex items-center gap-2 text-zinc-300"
+                                                    >
+                                                        <svg className="w-3.5 h-3.5 text-emerald-400 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                                                            <path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                                                        </svg>
+                                                        <span>
+                                                            {toolName === 'web_search' ? 'Web search' : toolName}
+                                                        </span>
+                                                    </div>
+                                                );
+                                            }
+                                            return null;
                                     }
                                 })}
                             </div>

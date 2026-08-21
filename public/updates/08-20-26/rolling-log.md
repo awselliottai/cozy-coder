@@ -104,3 +104,13 @@
   - **DB/Data:** None.
   - **Verification:** `pnpm run typecheck`, `pnpm exec eslint app/chat-interface/page.tsx`, and `git diff --check` passed.
   - **Follow-ups:** None.
+
+- `23:07` — **Implement OpenRouter web search tool in chat interface**
+  - **Prompt:** Perform a web search and determine how text models can use tool 'web_search', then implement it into models used upon `app/chat-interface/page.tsx` for responses with natural language / contextual triggers or missing knowledge.
+  - **Summary:** Integrated OpenRouter's server-side `openrouter.tools.webSearch()` provider-defined tool into `app/api/chat/route.ts` with `stopWhen: isStepCount(5)` and enabled `sendSources` & `sendReasoning` in `toUIMessageStream`. Updated `app/api/chat/prompt.ts` with instructions to trigger `web_search` upon explicit search phrases ("Search the web", "Run a web search", "look up", "find online") or for real-time, current, or unknown facts. Updated `app/chat-interface/page.tsx` to display reasoning traces, clickable source citation badges (`source-url`, `source-document`), dynamic search tool state pills, and a header web search status indicator.
+  - **Why:** Provide models with autonomous real-time web search capabilities grounded in fresh web data and verified sources across OpenRouter providers.
+  - **Files:** `app/api/chat/prompt.ts`, `app/api/chat/route.ts`, `app/chat-interface/page.tsx`
+  - **DB/Data:** None.
+  - **Verification:** `pnpm run typecheck` and `git diff --check` passed.
+  - **Follow-ups:** None.
+
