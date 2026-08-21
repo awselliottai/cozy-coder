@@ -114,3 +114,13 @@
   - **Verification:** `pnpm run typecheck` and `git diff --check` passed.
   - **Follow-ups:** None.
 
+- `23:11` — **Enforce content interpretation and synthesis for web search responses**
+  - **Prompt:** The response should not stop at providing sources, but should interpret from their contents to supply the response which follows or accompanies them.
+  - **Summary:** Updated `app/api/chat/prompt.ts` with strict directives mandating that models never stop at just providing search queries, raw references, or source links. Models must deeply read, interpret, analyze, and synthesize search result contents into a complete, well-reasoned, and direct response accompanied by relevant source citations.
+  - **Why:** Ensure user questions receive substantive, thorough, and informative answers synthesized directly from live web search contents rather than bare link dumps.
+  - **Files:** `app/api/chat/prompt.ts`
+  - **DB/Data:** None.
+  - **Verification:** `pnpm run typecheck` and `git diff --check` passed.
+  - **Follow-ups:** None.
+
+

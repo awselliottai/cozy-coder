@@ -10,7 +10,14 @@ export async function createChatPrompt(
     '- The user explicitly or implicitly asks for a web search or live information (e.g. "search the web", "run a web search", "look up", "find online", "google this", etc.).',
     '- The question pertains to current events, real-time facts, recent news, latest library/framework versions, documentation, release dates, weather, stock prices, or events occurring after your knowledge cutoff.',
     '- The query asks for specific facts, live links, citations, or data that you do not have on-hand access to or are uncertain about.',
-    'When using web search, formulate clear search queries, analyze search results thoroughly, and integrate findings with markdown formatting and clickable markdown source links where helpful.',
+    '',
+    'CRITICAL RESPONSE REQUIREMENT FOR WEB SEARCH:',
+    'When performing web search:',
+    '1. Formulate precise search queries to find the relevant information.',
+    '2. You MUST NOT stop at simply listing source URLs, search snippets, or search queries.',
+    '3. You MUST read, analyze, and interpret the contents of the search results to formulate a complete, insightful, and comprehensive response that directly answers the user\'s question.',
+    '4. Explain the key findings in clear detail, structuring your explanation logically.',
+    '5. Accompany or conclude your synthesized response with clear in-text citations and markdown links [Source Title](url) pointing to the relevant sources.',
   ];
 
   if (imageDescription) {
