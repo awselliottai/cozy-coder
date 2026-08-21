@@ -1,15 +1,131 @@
 'use client';
 
 import { useChat } from '@ai-sdk/react';
-import { useState } from 'react';
+import { useState, useRef, useCallback } from 'react';
 import ModelSelector from '../components/ModelSelector';
+import { VISION_MODEL_SLUGS } from '../components/ModelSelector';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
+
+// Simple ImageKit upload via auth endpoint + fetch
+async function uploadToImageKit(file: File): Promise<{ url: string; fileId: string }> {
+    const authRes = await fetch('/api/imagekit/auth');
+    if (!authRes.ok) throw new Error('Failed to get ImageKit auth');
+    const { signature, expire, token } = await authRes.json();
+
+    const formData = new FormData();
+    formData.append('file', file);
+    formData.append('fileName', file.name);
+    formData.append('useUniqueFileName', 'true');
+    formData.append('tags', 'chat-upload');
+    formData.append('signature', signature);
+    formData.append('expire', String(expire));
+    formData.append('token', token);
+    formData.append('publicKey', process.env.NEXT_PUBLIC_IMAGEKIT_PUBLIC_KEY!);
+
+    const uploadRes = await fetch('https://upload.imagekit.io/api/v1/files/upload', {
+        method: 'POST',
+        body: formData,
+    });
+
+    if (!uploadRes.ok) {
+        const err = await uploadRes.json();
+        throw new Error(err.message || 'ImageKit upload failed');
+    }
+
+    const data = await uploadRes.json();
+    return { url: data.url, fileId: data.fileId };
+}
+
+// Analyze image with vision model
+async function analyzeImage(imageUrl: string, visionModel: string): Promise<string> {
+    const res = await fetch('/api/analyze', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ imageUrl, model: visionModel }),
+    });
+
+    if (!res.ok) throw new Error('Image analysis failed');
+    const { description } = await res.json();
+    return description;
+}
 
 export default function Chat() {
     const [input, setInput] = useState('');
     const [model, setModel] = useState('deepseek/deepseek-v4-flash');
+    const [imageDescription, setImageDescription] = useState<string>('');
+    const [uploading, setUploading] = useState(false);
+    const [visionModel, setVisionModel] = useState<string>(VISION_MODEL_SLUGS[2]); // gemini-3-flash-preview
+    const [isVisionMode, setIsVisionMode] = useState(false);
+    const [dragOver, setDragOver] = useState(false);
+    const fileInputRef = useRef<HTMLInputElement>(null);
     const { messages, sendMessage } = useChat();
+
+    const isVisionModel = VISION_MODEL_SLUGS.includes(model as typeof VISION_MODEL_SLUGS[number]);
+
+    const handleImageUpload = useCallback(async (file: File) => {
+        if (!file.type.startsWith('image/')) return;
+        setUploading(true);
+        setIsVisionMode(true);
+
+        try {
+            // 1. Upload to ImageKit
+            const { url } = await uploadToImageKit(file);
+
+            // 2. Analyze with vision model
+            const description = await analyzeImage(url, visionModel);
+
+            // 3. Feed the description into chat context
+            setImageDescription(description);
+
+            // 4. Send the image + description as a user message
+            sendMessage({
+                text: `[Image uploaded: ${file.name}](${url})\n\n${description}`,
+            }, { body: { model: visionModel } });
+
+            // 5. Switch back to text model after a short delay
+            setTimeout(() => {
+                setIsVisionMode(false);
+                setModel(prev => {
+                    // Only switch back if still in vision mode
+                    if (VISION_MODEL_SLUGS.includes(prev as typeof VISION_MODEL_SLUGS[number])) {
+                        return 'deepseek/deepseek-v4-flash';
+                    }
+                    return prev;
+                });
+            }, 100);
+        } catch (err) {
+            console.error('Image upload failed:', err);
+            sendMessage({
+                text: `Failed to upload/analyze image: ${err instanceof Error ? err.message : 'Unknown error'}`,
+            });
+        } finally {
+            setUploading(false);
+        }
+    }, [visionModel, sendMessage]);
+
+    const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+        const file = e.target.files?.[0];
+        if (file) handleImageUpload(file);
+        if (fileInputRef.current) fileInputRef.current.value = '';
+    };
+
+    const handleDrop = (e: React.DragEvent) => {
+        e.preventDefault();
+        setDragOver(false);
+        const file = e.dataTransfer.files[0];
+        if (file) handleImageUpload(file);
+    };
+
+    const handleDragOver = (e: React.DragEvent) => {
+        e.preventDefault();
+        setDragOver(true);
+    };
+
+    const handleDragLeave = (e: React.DragEvent) => {
+        e.preventDefault();
+        setDragOver(false);
+    };
 
     return (
         <div className="flex flex-col min-h-screen bg-zinc-950 text-zinc-100">
@@ -24,7 +140,11 @@ export default function Chat() {
                     <h1 className="text-sm font-semibold tracking-tight text-zinc-100">Chat</h1>
                 </div>
                 <div className="flex items-center gap-3">
-                    <ModelSelector value={model} onChange={setModel} />
+                    <ModelSelector
+                        value={model}
+                        onChange={setModel}
+                        showVisionModels={isVisionMode}
+                    />
                     <a href="/" className="flex items-center gap-1.5 text-xs text-zinc-400 hover:text-zinc-200 font-mono transition-colors">
                         <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                             <path strokeLinecap="round" strokeLinejoin="round" d="M10 19l-7-7m0 0l7-7m-7 7h18" />
@@ -45,7 +165,7 @@ export default function Chat() {
                                 </svg>
                             </div>
                             <p className="text-zinc-400 text-sm">Start a conversation</p>
-                            <p className="text-zinc-600 text-xs mt-1.5 font-mono">Type a message below</p>
+                            <p className="text-zinc-600 text-xs mt-1.5 font-mono">Type a message or drop an image</p>
                         </div>
                     )}
 
@@ -55,10 +175,11 @@ export default function Chat() {
                             className={`flex ${message.role === 'user' ? 'justify-end' : 'justify-start'}`}
                         >
                             <div
-                                className={`max-w-[85%] rounded-2xl px-4 py-3 text-sm leading-relaxed ${message.role === 'user'
+                                className={`max-w-[85%] rounded-2xl px-4 py-3 text-sm leading-relaxed ${
+                                    message.role === 'user'
                                         ? 'bg-emerald-600/20 border border-emerald-500/20 text-emerald-50'
                                         : 'bg-zinc-800/80 border border-zinc-700/50 text-zinc-200'
-                                    }`}
+                                }`}
                             >
                                 {message.role === 'assistant' && (
                                     <div className="flex items-center gap-1.5 mb-1.5">
@@ -135,21 +256,67 @@ export default function Chat() {
                             </div>
                         </div>
                     ))}
+
+                    {uploading && (
+                        <div className="flex justify-end">
+                            <div className="bg-amber-500/10 border border-amber-500/20 rounded-2xl px-4 py-3 text-xs text-amber-400/80 font-mono flex items-center gap-2">
+                                <svg className="w-3.5 h-3.5 animate-spin" fill="none" viewBox="0 0 24 24">
+                                    <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                                    <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
+                                </svg>
+                                Analyzing image with vision model...
+                            </div>
+                        </div>
+                    )}
                 </div>
             </div>
 
             {/* Input area */}
-            <div className="sticky bottom-0 bg-gradient-to-t from-zinc-950 via-zinc-950 to-transparent pt-6 pb-4 px-4">
+            <div
+                className={`sticky bottom-0 bg-gradient-to-t from-zinc-950 via-zinc-950 to-transparent pt-6 pb-4 px-4 transition-colors ${
+                    dragOver ? 'bg-emerald-500/5' : ''
+                }`}
+                onDrop={handleDrop}
+                onDragOver={handleDragOver}
+                onDragLeave={handleDragLeave}
+            >
+                {dragOver && (
+                    <div className="max-w-2xl mx-auto mb-3 border-2 border-dashed border-emerald-500/40 rounded-xl p-6 text-center">
+                        <p className="text-xs text-emerald-400/80 font-mono">Drop an image to analyze</p>
+                    </div>
+                )}
+
                 <form
                     onSubmit={e => {
                         e.preventDefault();
                         if (!input.trim()) return;
-                        sendMessage({ text: input }, { body: { model } });
+                        sendMessage({ text: input }, { body: { model, imageDescription: imageDescription || undefined } });
                         setInput('');
                     }}
                     className="max-w-2xl mx-auto"
                 >
                     <div className="flex items-center gap-2 bg-zinc-900 border border-zinc-700/60 rounded-xl px-4 py-2.5 focus-within:border-zinc-500 transition-colors">
+                        {/* Image upload button */}
+                        <button
+                            type="button"
+                            onClick={() => fileInputRef.current?.click()}
+                            disabled={uploading}
+                            className="flex-shrink-0 w-8 h-8 rounded-lg bg-zinc-800 hover:bg-zinc-700 disabled:opacity-40 text-zinc-400 hover:text-zinc-200 flex items-center justify-center transition-colors"
+                            title="Upload image"
+                        >
+                            <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                                <path strokeLinecap="round" strokeLinejoin="round" d="M2.25 15.75l5.159-5.159a2.25 2.25 0 013.182 0l5.159 5.159m-1.5-1.5l1.409-1.409a2.25 2.25 0 013.182 0l2.909 2.909M3.75 21h16.5A2.25 2.25 0 0022.5 18.75V5.25A2.25 2.25 0 0020.25 3H3.75A2.25 2.25 0 001.5 5.25v13.5A2.25 2.25 0 003.75 21z" />
+                            </svg>
+                        </button>
+
+                        <input
+                            ref={fileInputRef}
+                            type="file"
+                            accept="image/*"
+                            className="hidden"
+                            onChange={handleFileChange}
+                        />
+
                         <input
                             className="flex-1 bg-transparent text-zinc-100 placeholder-zinc-500 outline-none text-sm"
                             value={input}
@@ -166,6 +333,17 @@ export default function Chat() {
                             </svg>
                         </button>
                     </div>
+
+                    {isVisionMode && (
+                        <div className="mt-2 flex items-center gap-2 px-1">
+                            <span className="text-[10px] text-amber-400/60 font-mono">Vision active — </span>
+                            <ModelSelector
+                                value={visionModel}
+                                onChange={setVisionModel}
+                                showVisionModels={true}
+                            />
+                        </div>
+                    )}
                 </form>
             </div>
         </div>

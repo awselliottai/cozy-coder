@@ -14,7 +14,47 @@ interface ModelGroup {
     models: ModelOption[];
 }
 
-export const MODEL_GROUPS: ModelGroup[] = [
+export const VISION_MODEL_SLUGS = [
+    'google/gemini-3-pro-image',
+    'google/gemini-3.1-flash-lite-preview',
+    'google/gemini-3-flash-preview',
+    'qwen/qwen3-vl-235b-a22b-instruct',
+    'qwen/qwen2.5-vl-72b-instruct',
+    'meta-llama/llama-3.2-11b-vision-instruct',
+    'mistralai/pixtral-12b',
+] as const;
+
+export const VISION_MODELS: ModelGroup[] = [
+    {
+        provider: 'Google',
+        models: [
+            { slug: 'google/gemini-3-pro-image', label: 'Gemini 3 Pro Image', description: 'Google\'s flagship multimodal model with image understanding', params: 'Unknown' },
+            { slug: 'google/gemini-3.1-flash-lite-preview', label: 'Gemini 3.1 Flash Lite', description: 'Fast, lightweight vision model for quick image analysis', params: 'Unknown' },
+            { slug: 'google/gemini-3-flash-preview', label: 'Gemini 3 Flash', description: 'Balanced speed and quality for vision tasks', params: 'Unknown' },
+        ],
+    },
+    {
+        provider: 'Mistral AI',
+        models: [
+            { slug: 'mistralai/pixtral-12b', label: 'Pixtral 12B', description: 'Mistral\'s compact vision-language model', params: '12B' },
+        ],
+    },
+    {
+        provider: 'Qwen',
+        models: [
+            { slug: 'qwen/qwen3-vl-235b-a22b-instruct', label: 'Qwen3 VL 235B', description: 'Massive MoE vision-language model', params: '235B (22B active)' },
+            { slug: 'qwen/qwen2.5-vl-72b-instruct', label: 'Qwen2.5 VL 72B', description: 'Strong vision-language understanding', params: '72B' },
+        ],
+    },
+    {
+        provider: 'Meta',
+        models: [
+            { slug: 'meta-llama/llama-3.2-11b-vision-instruct', label: 'Llama 3.2 11B Vision', description: 'Meta\'s lightweight vision-instruct model', params: '11B' },
+        ],
+    },
+];
+
+export const TEXT_MODEL_GROUPS: ModelGroup[] = [
     {
         provider: 'DeepSeek',
         models: [
@@ -26,6 +66,7 @@ export const MODEL_GROUPS: ModelGroup[] = [
         provider: 'Google',
         models: [
             { slug: 'google/gemma-3-27b-it', label: 'Gemma 3 27B', description: 'Google\'s open-weight instruct model', params: '27B' },
+            { slug: 'google/gemini-3.7-flash', label: 'Gemini 3.7 Flash', description: 'Multimodal model for fast agentic workflows, coding, and complex multi-step reasoning.', params: '29.2B' },
         ],
     },
     {
@@ -110,8 +151,12 @@ export const MODEL_GROUPS: ModelGroup[] = [
     },
 ];
 
+// Backwards compat alias
+export const MODEL_GROUPS = TEXT_MODEL_GROUPS;
+
 function getModelLabel(slug: string): string {
-    for (const group of MODEL_GROUPS) {
+    const allGroups = [...TEXT_MODEL_GROUPS, ...VISION_MODELS];
+    for (const group of allGroups) {
         const model = group.models.find(m => m.slug === slug);
         if (model) return `${group.provider} ${model.label}`;
     }
@@ -119,7 +164,8 @@ function getModelLabel(slug: string): string {
 }
 
 function getModelBySlug(slug: string): ModelOption | undefined {
-    for (const group of MODEL_GROUPS) {
+    const allGroups = [...TEXT_MODEL_GROUPS, ...VISION_MODELS];
+    for (const group of allGroups) {
         const model = group.models.find(m => m.slug === slug);
         if (model) return model;
     }
@@ -150,15 +196,19 @@ function getProviderAbbrev(slug: string): string {
 export default function ModelSelector({
     value,
     onChange,
+    showVisionModels = false,
 }: {
     value: string;
     onChange: (slug: string) => void;
+    showVisionModels?: boolean;
 }) {
     const [open, setOpen] = useState(false);
     const [search, setSearch] = useState('');
     const [hovered, setHovered] = useState<string | null>(null);
     const ref = useRef<HTMLDivElement>(null);
     const inputRef = useRef<HTMLInputElement>(null);
+
+    const activeGroups = showVisionModels ? VISION_MODELS : TEXT_MODEL_GROUPS;
 
     useEffect(() => {
         function handleClickOutside(e: MouseEvent) {
@@ -176,7 +226,7 @@ export default function ModelSelector({
         if (open) inputRef.current?.focus();
     }, [open]);
 
-    const filtered = MODEL_GROUPS.map(group => ({
+    const filtered = activeGroups.map(group => ({
         ...group,
         models: group.models.filter(
             m =>
@@ -194,8 +244,17 @@ export default function ModelSelector({
             <button
                 type="button"
                 onClick={() => setOpen(o => !o)}
-                className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-zinc-800/80 border border-zinc-700/50 text-[11px] font-mono text-zinc-400 hover:text-zinc-200 hover:border-zinc-600 transition-colors select-none"
+                className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-[11px] font-mono transition-colors select-none ${showVisionModels
+                        ? 'bg-amber-500/10 border-amber-500/30 text-amber-400 hover:text-amber-300 hover:border-amber-400/50'
+                        : 'bg-zinc-800/80 border-zinc-700/50 text-zinc-400 hover:text-zinc-200 hover:border-zinc-600'
+                    }`}
             >
+                {showVisionModels && (
+                    <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M2.036 12.322a1.012 1.012 0 010-.639C3.423 7.51 7.36 4.5 12 4.5c4.638 0 8.573 3.007 9.963 7.178.07.207.07.431 0 .639C20.577 16.49 16.64 19.5 12 19.5c-4.638 0-8.573-3.007-9.963-7.178z" />
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                    </svg>
+                )}
                 <span className="w-5 h-5 rounded bg-zinc-700/80 flex items-center justify-center text-[9px] font-bold text-zinc-300">
                     {getProviderAbbrev(value)}
                 </span>
@@ -213,6 +272,11 @@ export default function ModelSelector({
 
             {open && (
                 <div className="absolute right-0 top-full mt-1.5 w-80 max-h-96 overflow-hidden rounded-xl bg-zinc-900 border border-zinc-700/60 shadow-2xl z-50 flex flex-col">
+                    {showVisionModels && (
+                        <div className="px-3 py-2 bg-amber-500/10 border-b border-amber-500/20">
+                            <p className="text-[10px] text-amber-400/80 font-mono">Vision models active — select one to analyze your image</p>
+                        </div>
+                    )}
                     <div className="p-2 border-b border-zinc-800">
                         <input
                             ref={inputRef}
@@ -244,11 +308,10 @@ export default function ModelSelector({
                                         }}
                                         onMouseEnter={() => setHovered(model.slug)}
                                         onMouseLeave={() => setHovered(null)}
-                                        className={`w-full text-left px-2.5 py-1.5 rounded-lg text-xs transition-colors flex items-start gap-2 ${
-                                            model.slug === value
+                                        className={`w-full text-left px-2.5 py-1.5 rounded-lg text-xs transition-colors flex items-start gap-2 ${model.slug === value
                                                 ? 'bg-emerald-600/20 text-emerald-300'
                                                 : 'text-zinc-300 hover:bg-zinc-800'
-                                        }`}
+                                            }`}
                                     >
                                         <span className="w-5 h-5 rounded bg-zinc-700/60 flex items-center justify-center text-[9px] font-bold text-zinc-400 flex-shrink-0 mt-0.5">
                                             {getProviderAbbrev(model.slug)}
@@ -276,7 +339,6 @@ export default function ModelSelector({
                             </div>
                         ))}
                     </div>
-                    {/* Hover tooltip at bottom */}
                     {hoveredModel && (
                         <div className="border-t border-zinc-800 px-3 py-2 bg-zinc-900/95">
                             <p className="text-[10px] text-zinc-400 leading-relaxed">
