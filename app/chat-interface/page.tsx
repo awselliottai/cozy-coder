@@ -2,7 +2,7 @@
 
 import { useChat } from '@ai-sdk/react';
 import { useState } from 'react';
-import ModelSelector from './model-selector';
+import ModelSelector from '../components/ModelSelector';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 
@@ -26,11 +26,11 @@ export default function Chat() {
                 <div className="flex items-center gap-3">
                     <ModelSelector value={model} onChange={setModel} />
                     <a href="/" className="flex items-center gap-1.5 text-xs text-zinc-400 hover:text-zinc-200 font-mono transition-colors">
-                    <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                        <path strokeLinecap="round" strokeLinejoin="round" d="M10 19l-7-7m0 0l7-7m-7 7h18" />
-                    </svg>
-                    home
-                </a>
+                        <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                            <path strokeLinecap="round" strokeLinejoin="round" d="M10 19l-7-7m0 0l7-7m-7 7h18" />
+                        </svg>
+                        home
+                    </a>
                 </div>
             </header>
 
@@ -55,11 +55,10 @@ export default function Chat() {
                             className={`flex ${message.role === 'user' ? 'justify-end' : 'justify-start'}`}
                         >
                             <div
-                                className={`max-w-[85%] rounded-2xl px-4 py-3 text-sm leading-relaxed ${
-                                    message.role === 'user'
+                                className={`max-w-[85%] rounded-2xl px-4 py-3 text-sm leading-relaxed ${message.role === 'user'
                                         ? 'bg-emerald-600/20 border border-emerald-500/20 text-emerald-50'
                                         : 'bg-zinc-800/80 border border-zinc-700/50 text-zinc-200'
-                                }`}
+                                    }`}
                             >
                                 {message.role === 'assistant' && (
                                     <div className="flex items-center gap-1.5 mb-1.5">
