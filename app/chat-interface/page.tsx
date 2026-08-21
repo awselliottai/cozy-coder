@@ -5,6 +5,7 @@ import { useState, useRef, useCallback } from 'react';
 import Link from 'next/link';
 import ModelSelector, { VISION_MODEL_SLUGS } from '../components/ModelSelector';
 import { ImageKitUploaderCard, type ImageKitUploadResult } from '../components/ImageKitUploaderCard';
+import { ZoomableImagePreview } from '../components/ZoomableImagePreview';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 
@@ -67,6 +68,7 @@ export default function Chat() {
     const [model, setModel] = useState('deepseek/deepseek-v4-flash');
     const [imageDescription, setImageDescription] = useState<string>('');
     const [uploadedImageUrl, setUploadedImageUrl] = useState<string>('');
+    const [previewImageUrl, setPreviewImageUrl] = useState<string | null>(null);
     const [uploading, setUploading] = useState(false);
     const [showUploaderCard, setShowUploaderCard] = useState(false);
     const [visionModel, setVisionModel] = useState<string>(VISION_MODEL_SLUGS[2]); // gemini-3-flash-preview
@@ -254,15 +256,21 @@ export default function Chat() {
                                                                     {children}
                                                                 </a>
                                                             ),
-                                                            img: ({ src, alt }) => (
-                                                                // eslint-disable-next-line @next/next/no-img-element
-                                                                <img
-                                                                    src={src}
-                                                                    alt={alt || 'Uploaded image'}
-                                                                    className="my-3 max-h-72 max-w-full rounded-xl border border-zinc-700/80 object-cover shadow-md"
-                                                                    loading="lazy"
-                                                                />
-                                                            ),
+                                                            img: ({ src, alt }) => {
+                                                                const validSrc = typeof src === 'string' ? src : '';
+                                                                if (!validSrc) return null;
+                                                                return (
+                                                                    // eslint-disable-next-line @next/next/no-img-element
+                                                                    <img
+                                                                        src={validSrc}
+                                                                        alt={alt || 'Uploaded image'}
+                                                                        className="my-3 max-h-72 max-w-full rounded-xl border border-zinc-700/80 object-cover shadow-md cursor-pointer hover:opacity-90 transition-opacity"
+                                                                        loading="lazy"
+                                                                        onClick={() => setPreviewImageUrl(validSrc)}
+                                                                        title="Click to zoom image"
+                                                                    />
+                                                                );
+                                                            },
                                                             ul: ({ children }) => <ul className="mb-3 ml-5 list-disc space-y-1">{children}</ul>,
                                                             ol: ({ children }) => <ol className="mb-3 ml-5 list-decimal space-y-1">{children}</ol>,
                                                             li: ({ children }) => <li className="pl-1 marker:text-zinc-500">{children}</li>,
@@ -412,6 +420,16 @@ export default function Chat() {
                     )}
                 </form>
             </div>
+
+            {/* Zoomable Image Preview Modal */}
+            {previewImageUrl && (
+                <ZoomableImagePreview
+                    imageUrl={previewImageUrl}
+                    alt="Chat preview image"
+                    isOpen={!!previewImageUrl}
+                    onClose={() => setPreviewImageUrl(null)}
+                />
+            )}
         </div>
     );
 }

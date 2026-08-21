@@ -59,5 +59,12 @@
   - **Files:** `app/api/imagekit/auth/route.ts`, `app/components/ImageKitUploaderCard.tsx`, `app/chat-interface/page.tsx`
   - **DB/Data:** None.
   - **Verification:** `pnpm run typecheck`, `pnpm exec eslint app/components/ImageKitUploaderCard.tsx app/chat-interface/page.tsx app/api/imagekit/auth/route.ts`, and `git diff --check` passed.
-  - **Follow-ups:** None.
 
+- `22:37` — **Streamline ZoomableImagePreview to Zoom/Close controls and wire preview triggers**
+  - **Prompt:** Strip down `app/components/ZoomableImagePreview.tsx` to display 'Zoom' and 'Close' buttons only, removing crop/caption/refinement baggage. Open when response message images or uploader thumbnails are clicked.
+  - **Summary:** Rewrote `ZoomableImagePreview.tsx` to standard Zoom and Close toolbar controls, smooth viewport zoom scaling (2.2x), drag-to-pan support, ESC key dismiss, and backdrop dismissal. Wired click/tap handlers on chat markdown response images in `app/chat-interface/page.tsx` and the ImageKit uploader thumbnail in `app/components/ImageKitUploaderCard.tsx`.
+  - **Why:** Provide a clean, focused, lightweight image zoom modal consistent with the chat interface design without legacy multi-figure/cropping/caption dependencies.
+  - **Files:** `app/components/ZoomableImagePreview.tsx`, `app/chat-interface/page.tsx`, `app/components/ImageKitUploaderCard.tsx`
+  - **DB/Data:** None.
+  - **Verification:** `pnpm run typecheck`, `pnpm exec eslint app/components/ZoomableImagePreview.tsx app/components/ImageKitUploaderCard.tsx app/chat-interface/page.tsx`, and `git diff --check` passed.
+  - **Follow-ups:** None.

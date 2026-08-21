@@ -2,6 +2,7 @@
 
 import { useRef, useState, type DragEvent } from 'react';
 import { IKContext, IKUpload } from 'imagekitio-react';
+import { ZoomableImagePreview } from './ZoomableImagePreview';
 
 export type ImageKitAuthentication = {
     signature: string;
@@ -79,6 +80,7 @@ export function ImageKitUploaderCard({
     const [isDragging, setIsDragging] = useState(false);
     const [isUploading, setIsUploading] = useState(false);
     const [copied, setCopied] = useState(false);
+    const [showPreview, setShowPreview] = useState(false);
     const [lastUploadedUrl, setLastUploadedUrl] = useState<string | null>(null);
     const containerRef = useRef<HTMLDivElement>(null);
     const dragCounter = useRef(0);
@@ -269,7 +271,9 @@ export function ImageKitUploaderCard({
                             <img
                                 src={activeImageUrl}
                                 alt="Hosted preview"
-                                className="w-12 h-12 object-cover rounded-md border border-zinc-700 bg-zinc-900"
+                                className="w-12 h-12 object-cover rounded-md border border-zinc-700 bg-zinc-900 cursor-pointer hover:opacity-80 transition-opacity"
+                                onClick={() => setShowPreview(true)}
+                                title="Click to view full preview"
                             />
                             <div className="flex-1 min-w-0">
                                 <p className="text-[11px] font-mono text-zinc-300 truncate select-all">
@@ -280,6 +284,16 @@ export function ImageKitUploaderCard({
                     </div>
                 )}
             </div>
+
+            {/* Zoomable Image Preview Modal */}
+            {showPreview && activeImageUrl && (
+                <ZoomableImagePreview
+                    imageUrl={activeImageUrl}
+                    alt="ImageKit Upload"
+                    isOpen={showPreview}
+                    onClose={() => setShowPreview(false)}
+                />
+            )}
         </div>
     );
 }
