@@ -2,11 +2,13 @@
 
 import { useChat } from '@ai-sdk/react';
 import { useState } from 'react';
+import ModelSelector from './model-selector';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 
 export default function Chat() {
     const [input, setInput] = useState('');
+    const [model, setModel] = useState('deepseek/deepseek-v4-flash');
     const { messages, sendMessage } = useChat();
 
     return (
@@ -21,12 +23,15 @@ export default function Chat() {
                     </div>
                     <h1 className="text-sm font-semibold tracking-tight text-zinc-100">Chat</h1>
                 </div>
-                <a href="/" className="flex items-center gap-1.5 text-xs text-zinc-400 hover:text-zinc-200 font-mono transition-colors">
+                <div className="flex items-center gap-3">
+                    <ModelSelector value={model} onChange={setModel} />
+                    <a href="/" className="flex items-center gap-1.5 text-xs text-zinc-400 hover:text-zinc-200 font-mono transition-colors">
                     <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                         <path strokeLinecap="round" strokeLinejoin="round" d="M10 19l-7-7m0 0l7-7m-7 7h18" />
                     </svg>
                     home
                 </a>
+                </div>
             </header>
 
             {/* Messages area */}
@@ -140,7 +145,7 @@ export default function Chat() {
                     onSubmit={e => {
                         e.preventDefault();
                         if (!input.trim()) return;
-                        sendMessage({ text: input });
+                        sendMessage({ text: input }, { body: { model } });
                         setInput('');
                     }}
                     className="max-w-2xl mx-auto"

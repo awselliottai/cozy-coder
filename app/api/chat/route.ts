@@ -8,10 +8,10 @@ import {
 import { openrouter } from '@openrouter/ai-sdk-provider';
 
 export async function POST(req: Request) {
-    const { messages }: { messages: UIMessage[] } = await req.json();
+    const { messages, model }: { messages: UIMessage[]; model?: string } = await req.json();
 
     const result = streamText({
-        model: openrouter("google/gemini-3.7-flash"),
+        model: openrouter(model ?? "google/gemini-3.7-flash"),
         messages: await convertToModelMessages(messages),
     });
 
