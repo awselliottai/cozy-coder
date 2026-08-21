@@ -8,6 +8,7 @@ import { ImageKitUploaderCard, type ImageKitUploadResult } from '../components/I
 import { ZoomableImagePreview } from '../components/ZoomableImagePreview';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
+import { ModernSpinner } from '../components/ModernSpinner';
 
 // Simple ImageKit direct upload via auth endpoint + fetch (for screen drops)
 async function uploadToImageKit(file: File): Promise<{ url: string; fileId: string }> {
@@ -138,7 +139,8 @@ export default function Chat() {
     const [dragOver, setDragOver] = useState(false);
     const fileInputRef = useRef<HTMLInputElement>(null);
     const textareaRef = useRef<HTMLTextAreaElement>(null);
-    const { messages, sendMessage } = useChat();
+    const { messages, sendMessage, status } = useChat();
+    const isStreaming = status === 'submitted' || status === 'streaming';
 
     // Auto-adjust textarea height as user types multiple lines
     useEffect(() => {
@@ -516,13 +518,21 @@ export default function Chat() {
                         </div>
                     ))}
 
+                    {isStreaming && (
+                        <div className="flex justify-start">
+                            <div className="bg-zinc-800/80 border border-zinc-700/50 rounded-2xl px-4 py-3 text-xs text-zinc-300 font-mono flex items-center gap-2.5 shadow-lg">
+                                <ModernSpinner size={16} color="#34d399" />
+                                <span className="text-zinc-400">
+                                    {status === 'submitted' ? 'Connecting to model...' : 'Streaming response...'}
+                                </span>
+                            </div>
+                        </div>
+                    )}
+
                     {uploading && (
                         <div className="flex justify-end">
                             <div className="bg-amber-500/10 border border-amber-500/20 rounded-2xl px-4 py-3 text-xs text-amber-400/80 font-mono flex items-center gap-2">
-                                <svg className="w-3.5 h-3.5 animate-spin" fill="none" viewBox="0 0 24 24">
-                                    <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-                                    <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
-                                </svg>
+                                <ModernSpinner size={16} color="#fbbf24" />
                                 Re-interpreting image with vision model...
                             </div>
                         </div>
@@ -609,13 +619,17 @@ export default function Chat() {
                         />
                         <button
                             type="submit"
-                            disabled={!input.trim()}
+                            disabled={!input.trim() || isStreaming}
                             className="flex-shrink-0 w-8 h-8 rounded-lg bg-emerald-600 hover:bg-emerald-500 disabled:bg-zinc-800 disabled:text-zinc-600 text-white flex items-center justify-center transition-colors mb-0.5"
-                            title="Send message (Enter)"
+                            title={isStreaming ? "Streaming response..." : "Send message (Enter)"}
                         >
-                            <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                                <path strokeLinecap="round" strokeLinejoin="round" d="M12 19V5m0 0l-4 4m4-4l4 4" />
-                            </svg>
+                            {isStreaming ? (
+                                <ModernSpinner size={14} color="#a1a1aa" />
+                            ) : (
+                                <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                                    <path strokeLinecap="round" strokeLinejoin="round" d="M12 19V5m0 0l-4 4m4-4l4 4" />
+                                </svg>
+                            )}
                         </button>
                     </div>
 

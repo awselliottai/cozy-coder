@@ -92,3 +92,22 @@ h1 { max-width:660px; margin-bottom:28px; font-size:clamp(56px,6.4vw,91px); line
   .site-footer { padding-block:34px; grid-template-columns:1fr auto; }.site-footer > p:first-of-type { display:none; }
 }
 @media (prefers-reduced-motion:reduce) { html { scroll-behavior:auto; }*,*::before,*::after { animation-duration:.01ms!important; animation-iteration-count:1!important; transition-duration:.01ms!important; } }
+
+@keyframes modern-spinner-dash {
+  0% {
+    stroke-dasharray: 1, 150;
+    stroke-dashoffset: 0;
+  }
+  50% {
+    stroke-dasharray: 90, 150;
+    stroke-dashoffset: -35;
+  }
+  100% {
+    stroke-dasharray: 90, 150;
+    stroke-dashoffset: -124;
+  }
+}
+
+.animate-modern-spinner-dash {
+  animation: modern-spinner-dash 1.5s ease-in-out infinite;
+}
