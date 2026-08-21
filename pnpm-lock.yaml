@@ -11,6 +11,9 @@ importers:
       '@ai-sdk/react':
         specifier: ^4.0.74
         version: 4.0.74(react@19.2.8)(zod@4.4.3)
+      '@neondatabase/serverless':
+        specifier: ^1.1.0
+        version: 1.1.0
       '@openrouter/ai-sdk-provider':
         specifier: ^3.0.0
         version: 3.0.0(ai@7.0.71(zod@4.4.3))(zod@4.4.3)
@@ -28,10 +31,10 @@ importers:
         version: 17.4.2
       drizzle-orm:
         specifier: ^0.41.0
-        version: 0.41.0
+        version: 0.41.0(@neondatabase/serverless@1.1.0)
       drizzle-zod:
         specifier: ^0.7.1
-        version: 0.7.1(drizzle-orm@0.41.0)(zod@4.4.3)
+        version: 0.7.1(drizzle-orm@0.41.0(@neondatabase/serverless@1.1.0))(zod@4.4.3)
       next:
         specifier: 16.3.1
         version: 16.3.1(@babel/core@7.29.7)(@types/node@20.19.43)(react-dom@19.2.8(react@19.2.8))(react@19.2.8)
@@ -882,6 +885,10 @@ packages:
     peerDependencies:
       '@emnapi/core': ^1.7.1 || ^2.0.0-alpha.4
       '@emnapi/runtime': ^1.7.1 || ^2.0.0-alpha.4
+
+  '@neondatabase/serverless@1.1.0':
+    resolution: {integrity: sha512-r3ZZhRjEcfEdKIZnoB1RusNgvHuaBRqfCzV4Gi+5A9yUX0S4HTws/ASWqt13wL4y4I+0rqsWGdA2w7EQXHi3+Q==}
+    engines: {node: '>=19.0.0'}
 
   '@next/env@16.3.1':
     resolution: {integrity: sha512-35G3xwkQUb2oETSDjFXGrVugknoayLFBh7vSE+yAcl9IP2zT9wyGwq7297AYHR11kJld807t5f8AJBs6WBzXsQ==}
@@ -3619,6 +3626,8 @@ snapshots:
       '@tybys/wasm-util': 0.10.3
     optional: true
 
+  '@neondatabase/serverless@1.1.0': {}
+
   '@next/env@16.3.1': {}
 
   '@next/eslint-plugin-next@16.3.1(eslint@9.39.5(jiti@2.7.0))':
@@ -4239,11 +4248,13 @@ snapshots:
       esbuild: 0.25.12
       tsx: 4.23.12
 
-  drizzle-orm@0.41.0: {}
+  drizzle-orm@0.41.0(@neondatabase/serverless@1.1.0):
+    optionalDependencies:
+      '@neondatabase/serverless': 1.1.0
 
-  drizzle-zod@0.7.1(drizzle-orm@0.41.0)(zod@4.4.3):
+  drizzle-zod@0.7.1(drizzle-orm@0.41.0(@neondatabase/serverless@1.1.0))(zod@4.4.3):
     dependencies:
-      drizzle-orm: 0.41.0
+      drizzle-orm: 0.41.0(@neondatabase/serverless@1.1.0)
       zod: 4.4.3
 
   dunder-proto@1.0.1:

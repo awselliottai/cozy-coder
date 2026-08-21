@@ -25,3 +25,22 @@
   - **Verification:** `pnpm exec drizzle-kit --help` and `pnpm run typecheck` passed.
   - **Follow-ups:** Set `DATABASE_URL` in `.env.local` when running migrations or introspections.
 
+- `21:48` — **Install @neondatabase/serverless and configure DB clients**
+  - **Prompt:** Install `@neondatabase/serverless` for `lib/db/index.ts`.
+  - **Summary:** Installed `@neondatabase/serverless` and initialized pooled/unpooled Drizzle clients and lazy proxies in `lib/db/index.ts`.
+  - **Why:** Provide serverless Postgres connection pooling and Drizzle ORM client support with Neon.
+  - **Files:** `package.json`, `pnpm-lock.yaml`, `lib/db/index.ts`
+  - **DB/Data:** Neon database client configuration.
+  - **Verification:** `pnpm run typecheck` passed.
+  - **Follow-ups:** None.
+
+- `21:54` — **Clean up legacy imports in lib/actions/resources.ts**
+  - **Prompt:** Remove references from legacy imports breaking code in `lib/actions/resources.ts`.
+  - **Summary:** Removed missing imports (`@/lib/db/schema/versions`, `@/lib/ai/embedding-updates`, `@/lib/db/external*`), simplified `lib/actions/resources.ts` to core CRUD operations, created `lib/utils.ts` with `nanoid`, and created `lib/db/schema/embeddings.ts`.
+  - **Why:** Fix TypeScript compilation errors caused by unported external database and versioning modules from a previous codebase.
+  - **Files:** `lib/actions/resources.ts`, `lib/utils.ts`, `lib/db/schema/embeddings.ts`
+  - **DB/Data:** Resource and embeddings schema and actions.
+  - **Verification:** `pnpm run typecheck` passed.
+  - **Follow-ups:** None.
+
+
