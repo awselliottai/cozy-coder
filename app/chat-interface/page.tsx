@@ -87,10 +87,10 @@ export default function Chat() {
             const description = await analyzeImage(url, visionModel);
             setImageDescription(description);
 
-            // Send image and its description to chat
+            // Send image and its description to chat (include description in body too)
             sendMessage({
                 text: `![Uploaded Image: ${fileName}](${url})\n\n${description}`,
-            }, { body: { model: visionModel } });
+            }, { body: { model: visionModel, imageDescription: description } });
 
             // Switch back to text model after a short delay
             setTimeout(() => {
@@ -111,6 +111,28 @@ export default function Chat() {
             setUploading(false);
         }
     }, [visionModel, sendMessage]);
+
+    // Re-interpret the uploaded image with a (possibly different) vision model
+    const reInterpretImage = useCallback(async () => {
+        if (!uploadedImageUrl) return;
+        setUploading(true);
+        try {
+            const description = await analyzeImage(uploadedImageUrl, visionModel);
+            setImageDescription(description);
+
+            // Send the updated interpretation as a new chat message
+            sendMessage({
+                text: `[Re-interpreted with ${visionModel}]\n\n${description}`,
+            }, { body: { model: visionModel, imageDescription: description } });
+        } catch (err) {
+            console.error('[Chat] Re-interpretation failed:', err);
+            sendMessage({
+                text: `⚠️ Failed to re-interpret image: ${err instanceof Error ? err.message : 'Unknown error'}`,
+            });
+        } finally {
+            setUploading(false);
+        }
+    }, [uploadedImageUrl, visionModel, sendMessage]);
 
     const handleImageUpload = useCallback(async (file: File) => {
         if (!file.type.startsWith('image/')) return;
@@ -408,14 +430,36 @@ export default function Chat() {
                         </button>
                     </div>
 
-                    {isVisionMode && (
-                        <div className="mt-2 flex items-center gap-2 px-1">
-                            <span className="text-[10px] text-amber-400/60 font-mono">Vision active — </span>
+                    {(isVisionMode || uploadedImageUrl) && (
+                        <div className="mt-2 flex items-center gap-2 px-1 flex-wrap">
+                            {uploadedImageUrl && (
+                                // eslint-disable-next-line @next/next/no-img-element
+                                <img
+                                    src={uploadedImageUrl}
+                                    alt="Uploaded"
+                                    className="w-7 h-7 rounded-md object-cover border border-zinc-700 flex-shrink-0"
+                                />
+                            )}
+                            {isVisionMode ? (
+                                <span className="text-[10px] text-amber-400/60 font-mono">Analyzing…</span>
+                            ) : (
+                                <span className="text-[10px] text-zinc-500 font-mono">Image in context</span>
+                            )}
                             <ModelSelector
                                 value={visionModel}
                                 onChange={setVisionModel}
                                 showVisionModels={true}
                             />
+                            {uploadedImageUrl && !isVisionMode && (
+                                <button
+                                    type="button"
+                                    onClick={reInterpretImage}
+                                    disabled={uploading}
+                                    className="text-[10px] font-mono text-amber-400/70 hover:text-amber-300 border border-amber-500/30 hover:border-amber-400/50 rounded-md px-2 py-0.5 transition-colors disabled:opacity-40"
+                                >
+                                    Re-interpret
+                                </button>
+                            )}
                         </div>
                     )}
                 </form>
