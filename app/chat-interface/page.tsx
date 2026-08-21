@@ -1,7 +1,7 @@
 'use client';
 
 import { useChat } from '@ai-sdk/react';
-import { useState, useRef, useCallback } from 'react';
+import { useState, useRef, useCallback, useEffect } from 'react';
 import Link from 'next/link';
 import ModelSelector, { VISION_MODEL_SLUGS } from '../components/ModelSelector';
 import { ImageKitUploaderCard, type ImageKitUploadResult } from '../components/ImageKitUploaderCard';
@@ -47,12 +47,12 @@ async function uploadToImageKit(file: File): Promise<{ url: string; fileId: stri
     return { url: data.url, fileId: data.fileId };
 }
 
-// Analyze image with vision model
-async function analyzeImage(imageUrl: string, visionModel: string): Promise<string> {
+// Analyze image with vision model, optionally with a custom focus prompt
+async function analyzeImage(imageUrl: string, visionModel: string, customPrompt?: string): Promise<string> {
     const res = await fetch('/api/analyze', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ imageUrl, model: visionModel }),
+        body: JSON.stringify({ imageUrl, model: visionModel, prompt: customPrompt }),
     });
 
     if (!res.ok) {
@@ -62,6 +62,68 @@ async function analyzeImage(imageUrl: string, visionModel: string): Promise<stri
     const { description } = await res.json();
     return description;
 }
+
+// ---------------------------------------------------------------------------
+// Re-interpret keyword detection
+// ---------------------------------------------------------------------------
+
+const REINTERPRET_PATTERN = /\b(re-?interpret|re-?analyze|re-?analy[sz]e|re-?examine|re-?read|re-?look|look again|take another look|describe again|describe differently|describe in terms of|from the (?:perspective|viewpoint|lens|angle) of|focus on|pay attention to|what do you see in terms of|what(?:'s| is) (?:in |happening in )?(?:the |this )?(?:image|photo|picture|drawing|screenshot|illustration|diagram|chart|graph|poster|meme|painting|artwork)?\s*(?:specifically |particularly |especially )?(?:about |regarding |concerning )?)\b/i;
+
+interface ReinterpretDetection {
+    isReinterpret: boolean;
+    focus: string | null;
+}
+
+function detectReinterpret(text: string): ReinterpretDetection {
+    const match = text.match(REINTERPRET_PATTERN);
+    if (!match) return { isReinterpret: false, focus: null };
+
+    // Extract the user's specific focus/focus area from the message.
+    // Patterns like "reinterpret the image in terms of colors and lighting"
+    // or "reanalyze focusing on the people" or "describe again specifically the text"
+    const focusPatterns = [
+        // "reinterpret ... in terms of X"
+        /(?:re-?interpret|re-?analyze|re-?analy[sz]e|re-?examine|describe again|describe differently)\b[^.]*?\b(?:in terms of|regarding|concerning|about|specifically|particularly|especially)\s+(.+?)(?:\.|$)/i,
+        // "reanalyze focusing on X"
+        /\b(?:re-?analyze|re-?analy[sz]e|re-?interpret|re-?examine|describe)\b[^.]*?\bfocusing? on\s+(.+?)(?:\.|$)/i,
+        // "from the perspective of X"
+        /from the (?:perspective|viewpoint|lens|angle) of\s+(.+?)(?:\.|$)/i,
+        // "focus on X"
+        /\bfocus(?:ed|ing)? on\s+(.+?)(?:\.|$)/i,
+        // "look again at X" / "take another look at X"
+        /(?:look again|take another look|re-?look)\s+(?:at\s+)?(.+?)(?:\.|$)/i,
+        // "pay attention to X"
+        /pay attention to\s+(.+?)(?:\.|$)/i,
+        // "what do you see ... about/regarding X"
+        /what(?:'s| is)?\s+(?:in |happening in )?(?:the |this )?(?:image|photo|picture)[^.]*?\b(?:about|regarding|concerning)\s+(.+?)(?:\.|$)/i,
+        // Bare "describe X" fallback
+        /\bdescribe\s+(?:the\s+)?(?:image|photo|picture|screenshot|drawing|illustration|artwork)?\s*(?:specifically|particularly|especially)?\s*(.+?)(?:\.|$)/i,
+    ];
+
+    for (const pattern of focusPatterns) {
+        const focusMatch = text.match(pattern);
+        if (focusMatch?.[1]) {
+            return { isReinterpret: true, focus: focusMatch[1].trim() };
+        }
+    }
+
+    // If we matched a reinterpret keyword but couldn't extract a specific focus,
+    // use the entire message as the focus context
+    return { isReinterpret: true, focus: text.trim() };
+}
+
+function buildFocusPrompt(focus: string): string {
+    return (
+        `The user wants you to re-analyze this image with a specific focus. ` +
+        `Their request: "${focus}"\n\n` +
+        `Re-examine the image carefully and provide a detailed description ` +
+        `that specifically addresses their focus area. ` +
+        `Cover what you observe related to: ${focus}. ` +
+        `Be thorough and precise about this particular aspect.`
+    );
+}
+
+// ---------------------------------------------------------------------------
 
 export default function Chat() {
     const [input, setInput] = useState('');
@@ -75,7 +137,17 @@ export default function Chat() {
     const [isVisionMode, setIsVisionMode] = useState(false);
     const [dragOver, setDragOver] = useState(false);
     const fileInputRef = useRef<HTMLInputElement>(null);
+    const textareaRef = useRef<HTMLTextAreaElement>(null);
     const { messages, sendMessage } = useChat();
+
+    // Auto-adjust textarea height as user types multiple lines
+    useEffect(() => {
+        const textarea = textareaRef.current;
+        if (!textarea) return;
+        textarea.style.height = 'auto';
+        const nextHeight = Math.min(Math.max(textarea.scrollHeight, 38), 200);
+        textarea.style.height = `${nextHeight}px`;
+    }, [input]);
 
     const processUploadedImageUrl = useCallback(async (url: string, fileName = 'image') => {
         setUploading(true);
@@ -112,17 +184,19 @@ export default function Chat() {
         }
     }, [visionModel, sendMessage]);
 
-    // Re-interpret the uploaded image with a (possibly different) vision model
-    const reInterpretImage = useCallback(async () => {
+    // Re-interpret the uploaded image with a (possibly different) vision model and optional focus
+    const reInterpretImage = useCallback(async (focusPrompt?: string) => {
         if (!uploadedImageUrl) return;
         setUploading(true);
         try {
-            const description = await analyzeImage(uploadedImageUrl, visionModel);
+            const prompt = focusPrompt ? buildFocusPrompt(focusPrompt) : undefined;
+            const description = await analyzeImage(uploadedImageUrl, visionModel, prompt);
             setImageDescription(description);
 
             // Send the updated interpretation as a new chat message
+            const focusNote = focusPrompt ? ` (focused on: ${focusPrompt})` : '';
             sendMessage({
-                text: `[Re-interpreted with ${visionModel}]\n\n${description}`,
+                text: `[Re-interpreted with ${visionModel}${focusNote}]\n\n${description}`,
             }, { body: { model: visionModel, imageDescription: description } });
         } catch (err) {
             console.error('[Chat] Re-interpretation failed:', err);
@@ -187,6 +261,30 @@ export default function Chat() {
         e.preventDefault();
         setDragOver(false);
     };
+
+    // Form submit: check for auto re-interpret, then send text message
+    const handleSubmit = useCallback(async (e: React.FormEvent) => {
+        e.preventDefault();
+        const text = input.trim();
+        if (!text) return;
+
+        // Check if this message triggers an auto re-interpret
+        if (uploadedImageUrl) {
+            const detection = detectReinterpret(text);
+            if (detection.isReinterpret) {
+                setInput('');
+                await reInterpretImage(detection.focus ?? text);
+                return;
+            }
+        }
+
+        // Normal text message
+        sendMessage({ text }, { body: { model, imageDescription: imageDescription || undefined } });
+        setInput('');
+        if (textareaRef.current) {
+            textareaRef.current.style.height = 'auto';
+        }
+    }, [input, uploadedImageUrl, model, imageDescription, sendMessage, reInterpretImage]);
 
     return (
         <div className="flex flex-col min-h-screen bg-zinc-950 text-zinc-100">
@@ -340,7 +438,7 @@ export default function Chat() {
                                     <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
                                     <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
                                 </svg>
-                                Uploading to ImageKit & analyzing with vision model...
+                                Re-interpreting image with vision model...
                             </div>
                         </div>
                     )}
@@ -378,21 +476,16 @@ export default function Chat() {
                 )}
 
                 <form
-                    onSubmit={e => {
-                        e.preventDefault();
-                        if (!input.trim()) return;
-                        sendMessage({ text: input }, { body: { model, imageDescription: imageDescription || undefined } });
-                        setInput('');
-                    }}
+                    onSubmit={handleSubmit}
                     className="max-w-2xl mx-auto"
                 >
-                    <div className="flex items-center gap-2 bg-zinc-900 border border-zinc-700/60 rounded-xl px-4 py-2.5 focus-within:border-zinc-500 transition-colors">
+                    <div className="flex items-end gap-2 bg-zinc-900 border border-zinc-700/60 rounded-xl px-4 py-2 focus-within:border-zinc-500 transition-colors">
                         {/* Toggle ImageKit Uploader Card */}
                         <button
                             type="button"
                             onClick={() => setShowUploaderCard(prev => !prev)}
                             disabled={uploading}
-                            className={`flex-shrink-0 w-8 h-8 rounded-lg ${
+                            className={`flex-shrink-0 w-8 h-8 rounded-lg mb-0.5 ${
                                 showUploaderCard
                                     ? 'bg-emerald-600/30 text-emerald-300 border border-emerald-500/40'
                                     : 'bg-zinc-800 hover:bg-zinc-700 text-zinc-400 hover:text-zinc-200'
@@ -413,16 +506,27 @@ export default function Chat() {
                             onChange={handleFileChange}
                         />
 
-                        <input
-                            className="flex-1 bg-transparent text-zinc-100 placeholder-zinc-500 outline-none text-sm"
+                        {/* Multi-line auto-expanding textarea */}
+                        <textarea
+                            ref={textareaRef}
+                            rows={1}
+                            className="flex-1 bg-transparent text-zinc-100 placeholder-zinc-500 outline-none text-sm resize-none overflow-y-auto leading-relaxed py-1.5 max-h-48 min-h-[38px]"
                             value={input}
-                            placeholder="Say something or host an image..."
+                            placeholder={uploadedImageUrl ? "Ask about the image or say 'reinterpret'..." : "Say something or host an image..."}
                             onChange={e => setInput(e.currentTarget.value)}
+                            onKeyDown={e => {
+                                if (e.key === 'Enter' && !e.shiftKey) {
+                                    e.preventDefault();
+                                    if (!input.trim()) return;
+                                    void handleSubmit(e);
+                                }
+                            }}
                         />
                         <button
                             type="submit"
                             disabled={!input.trim()}
-                            className="flex-shrink-0 w-8 h-8 rounded-lg bg-emerald-600 hover:bg-emerald-500 disabled:bg-zinc-800 disabled:text-zinc-600 text-white flex items-center justify-center transition-colors"
+                            className="flex-shrink-0 w-8 h-8 rounded-lg bg-emerald-600 hover:bg-emerald-500 disabled:bg-zinc-800 disabled:text-zinc-600 text-white flex items-center justify-center transition-colors mb-0.5"
+                            title="Send message (Enter)"
                         >
                             <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                                 <path strokeLinecap="round" strokeLinejoin="round" d="M12 19V5m0 0l-4 4m4-4l4 4" />
@@ -460,7 +564,7 @@ export default function Chat() {
                             {uploadedImageUrl && !isVisionMode && (
                                 <button
                                     type="button"
-                                    onClick={reInterpretImage}
+                                    onClick={() => reInterpretImage()}
                                     disabled={uploading}
                                     className="text-[10px] font-mono text-amber-400/70 hover:text-amber-300 border border-amber-500/30 hover:border-amber-400/50 rounded-md px-2 py-0.5 transition-colors disabled:opacity-40"
                                 >

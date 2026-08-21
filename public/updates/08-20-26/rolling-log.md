@@ -95,3 +95,12 @@
   - **DB/Data:** None.
   - **Verification:** `pnpm run typecheck`, `pnpm exec eslint app/components/ZoomableImagePreview.tsx`, and `git diff --check` passed.
   - **Follow-ups:** None.
+
+- `22:56` — **Convert chat input field into an auto-expanding multi-line textarea**
+  - **Prompt:** Update the chat input bar so that the text input field automatically expands to fit several lines of text inputted rather than scrolling perpetually to the left as the user inputs text.
+  - **Summary:** Replaced the single-line `<input>` element with a dynamic `<textarea>` hooked up to `textareaRef` and an automatic height resizing effect based on `scrollHeight` (expanding from 38px up to ~200px / 8 lines, with smooth vertical scrolling beyond that). Configured `Enter` key (without `Shift`) to submit the message and `Shift+Enter` to insert newlines. Updated input bar container alignment to `items-end` for seamless multi-line layouts.
+  - **Why:** Prevent single-line text from scrolling horizontally out of view, making longer messages easy to read, review, and edit before sending.
+  - **Files:** `app/chat-interface/page.tsx`
+  - **DB/Data:** None.
+  - **Verification:** `pnpm run typecheck`, `pnpm exec eslint app/chat-interface/page.tsx`, and `git diff --check` passed.
+  - **Follow-ups:** None.
