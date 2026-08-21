@@ -2,16 +2,25 @@
 
 import { useChat } from '@ai-sdk/react';
 import { useState, useRef, useCallback } from 'react';
-import ModelSelector from '../components/ModelSelector';
-import { VISION_MODEL_SLUGS } from '../components/ModelSelector';
+import Link from 'next/link';
+import ModelSelector, { VISION_MODEL_SLUGS } from '../components/ModelSelector';
+import { ImageKitUploaderCard, type ImageKitUploadResult } from '../components/ImageKitUploaderCard';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 
-// Simple ImageKit upload via auth endpoint + fetch
+// Simple ImageKit direct upload via auth endpoint + fetch (for screen drops)
 async function uploadToImageKit(file: File): Promise<{ url: string; fileId: string }> {
     const authRes = await fetch('/api/imagekit/auth');
-    if (!authRes.ok) throw new Error('Failed to get ImageKit auth');
+    if (!authRes.ok) {
+        const errText = await authRes.text();
+        throw new Error(`Failed to get ImageKit auth: ${errText}`);
+    }
     const { signature, expire, token } = await authRes.json();
+
+    const publicKey = process.env.NEXT_PUBLIC_IMAGEKIT_PUBLIC_KEY;
+    if (!publicKey) {
+        throw new Error('NEXT_PUBLIC_IMAGEKIT_PUBLIC_KEY is not configured');
+    }
 
     const formData = new FormData();
     formData.append('file', file);
@@ -21,7 +30,7 @@ async function uploadToImageKit(file: File): Promise<{ url: string; fileId: stri
     formData.append('signature', signature);
     formData.append('expire', String(expire));
     formData.append('token', token);
-    formData.append('publicKey', process.env.NEXT_PUBLIC_IMAGEKIT_PUBLIC_KEY!);
+    formData.append('publicKey', publicKey);
 
     const uploadRes = await fetch('https://upload.imagekit.io/api/v1/files/upload', {
         method: 'POST',
@@ -29,7 +38,7 @@ async function uploadToImageKit(file: File): Promise<{ url: string; fileId: stri
     });
 
     if (!uploadRes.ok) {
-        const err = await uploadRes.json();
+        const err = await uploadRes.json().catch(() => ({ message: 'ImageKit upload failed' }));
         throw new Error(err.message || 'ImageKit upload failed');
     }
 
@@ -45,7 +54,10 @@ async function analyzeImage(imageUrl: string, visionModel: string): Promise<stri
         body: JSON.stringify({ imageUrl, model: visionModel }),
     });
 
-    if (!res.ok) throw new Error('Image analysis failed');
+    if (!res.ok) {
+        const errText = await res.text();
+        throw new Error(`Image analysis failed (${res.status}): ${errText}`);
+    }
     const { description } = await res.json();
     return description;
 }
@@ -54,40 +66,34 @@ export default function Chat() {
     const [input, setInput] = useState('');
     const [model, setModel] = useState('deepseek/deepseek-v4-flash');
     const [imageDescription, setImageDescription] = useState<string>('');
+    const [uploadedImageUrl, setUploadedImageUrl] = useState<string>('');
     const [uploading, setUploading] = useState(false);
+    const [showUploaderCard, setShowUploaderCard] = useState(false);
     const [visionModel, setVisionModel] = useState<string>(VISION_MODEL_SLUGS[2]); // gemini-3-flash-preview
     const [isVisionMode, setIsVisionMode] = useState(false);
     const [dragOver, setDragOver] = useState(false);
     const fileInputRef = useRef<HTMLInputElement>(null);
     const { messages, sendMessage } = useChat();
 
-    const isVisionModel = VISION_MODEL_SLUGS.includes(model as typeof VISION_MODEL_SLUGS[number]);
-
-    const handleImageUpload = useCallback(async (file: File) => {
-        if (!file.type.startsWith('image/')) return;
+    const processUploadedImageUrl = useCallback(async (url: string, fileName = 'image') => {
         setUploading(true);
         setIsVisionMode(true);
+        setUploadedImageUrl(url);
 
         try {
-            // 1. Upload to ImageKit
-            const { url } = await uploadToImageKit(file);
-
-            // 2. Analyze with vision model
+            console.log('[Chat] Analyzing uploaded image:', url);
             const description = await analyzeImage(url, visionModel);
-
-            // 3. Feed the description into chat context
             setImageDescription(description);
 
-            // 4. Send the image + description as a user message
+            // Send image and its description to chat
             sendMessage({
-                text: `[Image uploaded: ${file.name}](${url})\n\n${description}`,
+                text: `![Uploaded Image: ${fileName}](${url})\n\n${description}`,
             }, { body: { model: visionModel } });
 
-            // 5. Switch back to text model after a short delay
+            // Switch back to text model after a short delay
             setTimeout(() => {
                 setIsVisionMode(false);
                 setModel(prev => {
-                    // Only switch back if still in vision mode
                     if (VISION_MODEL_SLUGS.includes(prev as typeof VISION_MODEL_SLUGS[number])) {
                         return 'deepseek/deepseek-v4-flash';
                     }
@@ -95,14 +101,45 @@ export default function Chat() {
                 });
             }, 100);
         } catch (err) {
-            console.error('Image upload failed:', err);
+            console.error('[Chat] Vision analysis failed:', err);
             sendMessage({
-                text: `Failed to upload/analyze image: ${err instanceof Error ? err.message : 'Unknown error'}`,
+                text: `[Image uploaded: ${url}]\n\n⚠️ Failed to analyze image with vision model: ${err instanceof Error ? err.message : 'Unknown error'}`,
             });
         } finally {
             setUploading(false);
         }
     }, [visionModel, sendMessage]);
+
+    const handleImageUpload = useCallback(async (file: File) => {
+        if (!file.type.startsWith('image/')) return;
+        setUploading(true);
+        setIsVisionMode(true);
+
+        try {
+            console.log('[Chat] Uploading file to ImageKit:', file.name);
+            const { url } = await uploadToImageKit(file);
+            await processUploadedImageUrl(url, file.name);
+        } catch (err) {
+            console.error('[Chat] Image upload failed:', err);
+            sendMessage({
+                text: `Failed to upload image to ImageKit: ${err instanceof Error ? err.message : 'Unknown error'}`,
+            });
+            setUploading(false);
+        }
+    }, [processUploadedImageUrl, sendMessage]);
+
+    const handleImageKitCardSuccess = (res: ImageKitUploadResult) => {
+        if (res.url) {
+            processUploadedImageUrl(res.url, res.name || 'image');
+        }
+    };
+
+    const handleImageKitCardError = (err: unknown) => {
+        console.error('[Chat] ImageKit card upload error:', err);
+        sendMessage({
+            text: `ImageKit upload failed: ${err instanceof Error ? err.message : 'Unknown error'}`,
+        });
+    };
 
     const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         const file = e.target.files?.[0];
@@ -145,12 +182,12 @@ export default function Chat() {
                         onChange={setModel}
                         showVisionModels={isVisionMode}
                     />
-                    <a href="/" className="flex items-center gap-1.5 text-xs text-zinc-400 hover:text-zinc-200 font-mono transition-colors">
+                    <Link href="/" className="flex items-center gap-1.5 text-xs text-zinc-400 hover:text-zinc-200 font-mono transition-colors">
                         <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                             <path strokeLinecap="round" strokeLinejoin="round" d="M10 19l-7-7m0 0l7-7m-7 7h18" />
                         </svg>
                         home
-                    </a>
+                    </Link>
                 </div>
             </header>
 
@@ -165,7 +202,7 @@ export default function Chat() {
                                 </svg>
                             </div>
                             <p className="text-zinc-400 text-sm">Start a conversation</p>
-                            <p className="text-zinc-600 text-xs mt-1.5 font-mono">Type a message or drop an image</p>
+                            <p className="text-zinc-600 text-xs mt-1.5 font-mono">Type a message or host/drop an image via ImageKit</p>
                         </div>
                     )}
 
@@ -212,10 +249,19 @@ export default function Chat() {
                                                                     href={href}
                                                                     target="_blank"
                                                                     rel="noreferrer"
-                                                                    className="text-emerald-400 underline decoration-emerald-400/40 underline-offset-2 hover:text-emerald-300"
+                                                                    className="text-emerald-400 underline decoration-emerald-400/40 underline-offset-2 hover:text-emerald-300 break-all"
                                                                 >
                                                                     {children}
                                                                 </a>
+                                                            ),
+                                                            img: ({ src, alt }) => (
+                                                                // eslint-disable-next-line @next/next/no-img-element
+                                                                <img
+                                                                    src={src}
+                                                                    alt={alt || 'Uploaded image'}
+                                                                    className="my-3 max-h-72 max-w-full rounded-xl border border-zinc-700/80 object-cover shadow-md"
+                                                                    loading="lazy"
+                                                                />
                                                             ),
                                                             ul: ({ children }) => <ul className="mb-3 ml-5 list-disc space-y-1">{children}</ul>,
                                                             ol: ({ children }) => <ol className="mb-3 ml-5 list-decimal space-y-1">{children}</ol>,
@@ -264,25 +310,40 @@ export default function Chat() {
                                     <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
                                     <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
                                 </svg>
-                                Analyzing image with vision model...
+                                Uploading to ImageKit & analyzing with vision model...
                             </div>
                         </div>
                     )}
                 </div>
             </div>
 
-            {/* Input area */}
+            {/* Input & Upload area */}
             <div
-                className={`sticky bottom-0 bg-gradient-to-t from-zinc-950 via-zinc-950 to-transparent pt-6 pb-4 px-4 transition-colors ${
+                className={`sticky bottom-0 bg-gradient-to-t from-zinc-950 via-zinc-950 to-transparent pt-4 pb-4 px-4 transition-colors ${
                     dragOver ? 'bg-emerald-500/5' : ''
                 }`}
                 onDrop={handleDrop}
                 onDragOver={handleDragOver}
                 onDragLeave={handleDragLeave}
             >
+                {/* Drag drop banner */}
                 {dragOver && (
-                    <div className="max-w-2xl mx-auto mb-3 border-2 border-dashed border-emerald-500/40 rounded-xl p-6 text-center">
-                        <p className="text-xs text-emerald-400/80 font-mono">Drop an image to analyze</p>
+                    <div className="max-w-2xl mx-auto mb-3 border-2 border-dashed border-emerald-500/40 rounded-xl p-6 text-center bg-zinc-900/80">
+                        <p className="text-xs text-emerald-400 font-mono">Drop an image to host on ImageKit and analyze</p>
+                    </div>
+                )}
+
+                {/* Collapsible ImageKit Uploader Card */}
+                {showUploaderCard && (
+                    <div className="max-w-2xl mx-auto mb-3">
+                        <ImageKitUploaderCard
+                            displayImageUrl={uploadedImageUrl}
+                            onSuccess={handleImageKitCardSuccess}
+                            onError={handleImageKitCardError}
+                            onClose={() => setShowUploaderCard(false)}
+                            title="ImageKit Uploader"
+                            description="Directly host images using ImageKit credentials with CDN delivery"
+                        />
                     </div>
                 )}
 
@@ -296,19 +357,24 @@ export default function Chat() {
                     className="max-w-2xl mx-auto"
                 >
                     <div className="flex items-center gap-2 bg-zinc-900 border border-zinc-700/60 rounded-xl px-4 py-2.5 focus-within:border-zinc-500 transition-colors">
-                        {/* Image upload button */}
+                        {/* Toggle ImageKit Uploader Card */}
                         <button
                             type="button"
-                            onClick={() => fileInputRef.current?.click()}
+                            onClick={() => setShowUploaderCard(prev => !prev)}
                             disabled={uploading}
-                            className="flex-shrink-0 w-8 h-8 rounded-lg bg-zinc-800 hover:bg-zinc-700 disabled:opacity-40 text-zinc-400 hover:text-zinc-200 flex items-center justify-center transition-colors"
-                            title="Upload image"
+                            className={`flex-shrink-0 w-8 h-8 rounded-lg ${
+                                showUploaderCard
+                                    ? 'bg-emerald-600/30 text-emerald-300 border border-emerald-500/40'
+                                    : 'bg-zinc-800 hover:bg-zinc-700 text-zinc-400 hover:text-zinc-200'
+                            } disabled:opacity-40 flex items-center justify-center transition-colors`}
+                            title={showUploaderCard ? 'Hide ImageKit Uploader' : 'Open ImageKit Uploader'}
                         >
                             <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                                <path strokeLinecap="round" strokeLinejoin="round" d="M2.25 15.75l5.159-5.159a2.25 2.25 0 013.182 0l5.159 5.159m-1.5-1.5l1.409-1.409a2.25 2.25 0 013.182 0l2.909 2.909M3.75 21h16.5A2.25 2.25 0 0022.5 18.75V5.25A2.25 2.25 0 0020.25 3H3.75A2.25 2.25 0 001.5 5.25v13.5A2.25 2.25 0 003.75 21z" />
+                                <path strokeLinecap="round" strokeLinejoin="round" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
                             </svg>
                         </button>
 
+                        {/* Direct File Input (Hidden fallback trigger) */}
                         <input
                             ref={fileInputRef}
                             type="file"
@@ -320,7 +386,7 @@ export default function Chat() {
                         <input
                             className="flex-1 bg-transparent text-zinc-100 placeholder-zinc-500 outline-none text-sm"
                             value={input}
-                            placeholder="Say something..."
+                            placeholder="Say something or host an image..."
                             onChange={e => setInput(e.currentTarget.value)}
                         />
                         <button
