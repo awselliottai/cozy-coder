@@ -77,3 +77,21 @@
   - **DB/Data:** None.
   - **Verification:** `pnpm run typecheck`, `pnpm exec eslint app/components/ZoomableImagePreview.tsx`, and `git diff --check` passed.
   - **Follow-ups:** None.
+
+- `22:43` — **Preserve image context across chat model changes**
+  - **Prompt:** Resolve the AI SDK invalid-prompt error that occurred when continuing an image-aware conversation after changing the selected model.
+  - **Summary:** Moved the uploaded image description from a synthetic `system` message into the AI SDK `instructions` option while keeping converted conversation messages free of system roles. Added regression coverage for image-aware and text-only prompt construction.
+  - **Why:** AI SDK 7 rejects system roles in the `messages` field by default, causing the follow-up request to fail before reaching the newly selected model.
+  - **Files:** `app/api/chat/route.ts`, `app/api/chat/prompt.ts`, `app/api/chat/prompt.test.mjs`
+  - **DB/Data:** None.
+  - **Verification:** `node --experimental-strip-types --test app/api/chat/prompt.test.mjs`, `pnpm run typecheck`, `pnpm exec eslint app/api/chat/route.ts app/api/chat/prompt.ts app/api/chat/prompt.test.mjs`, and `git diff --check` passed.
+  - **Follow-ups:** None.
+
+- `22:44` — **Restore original zoom, pan, focus, and tray behavior to ZoomableImagePreview**
+  - **Prompt:** Make ZoomableImagePreview, while remaining more stripped down, function like the original.
+  - **Summary:** Restored the original zoom level controls (`0.5x` to `3x` with range slider and step buttons), click-point focus centering via `requestAnimationFrame`, touch/mouse pointer capture and drag-to-pan, expandable zoom tray, guidance hints, and optional trigger thumbnail support, while maintaining the removal of legacy caption/crop/editing modals.
+  - **Why:** Provide the full-featured, responsive, and precise zooming and panning interactions of the original component in a clean, self-contained implementation.
+  - **Files:** `app/components/ZoomableImagePreview.tsx`
+  - **DB/Data:** None.
+  - **Verification:** `pnpm run typecheck`, `pnpm exec eslint app/components/ZoomableImagePreview.tsx`, and `git diff --check` passed.
+  - **Follow-ups:** None.
