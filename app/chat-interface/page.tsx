@@ -433,12 +433,19 @@ export default function Chat() {
                     {(isVisionMode || uploadedImageUrl) && (
                         <div className="mt-2 flex items-center gap-2 px-1 flex-wrap">
                             {uploadedImageUrl && (
-                                // eslint-disable-next-line @next/next/no-img-element
-                                <img
-                                    src={uploadedImageUrl}
-                                    alt="Uploaded"
-                                    className="w-7 h-7 rounded-md object-cover border border-zinc-700 flex-shrink-0"
-                                />
+                                <button
+                                    type="button"
+                                    onClick={() => setPreviewImageUrl(uploadedImageUrl)}
+                                    className="w-7 h-7 rounded-md overflow-hidden border border-zinc-700 flex-shrink-0 hover:border-zinc-500 transition-colors cursor-pointer"
+                                    title="Click to preview image"
+                                >
+                                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                                    <img
+                                        src={uploadedImageUrl}
+                                        alt="Uploaded"
+                                        className="w-full h-full object-cover"
+                                    />
+                                </button>
                             )}
                             {isVisionMode ? (
                                 <span className="text-[10px] text-amber-400/60 font-mono">Analyzing…</span>
